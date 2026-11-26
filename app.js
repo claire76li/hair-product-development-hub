@@ -334,6 +334,7 @@ let meetingCategoryFilter = '全部分类';
 let meetingSearchTerm = '';
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let calendarDraftDate = todayKey();
+let editingListItem = null;
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -349,6 +350,16 @@ function toast(message) {
 function projectById(id) { return data.projects.find((project) => project.id === id); }
 function projectName(id) { return projectById(id)?.name || '未关联项目'; }
 function processName(id) { return PROCESS_TEMPLATES.find((process) => process.id === id)?.name || '项目管理'; }
+function isTaskOverdue(task) { return task.status !== '已完成' && task.due < todayKey(); }
+function isEditingListItem(type, id, field) { return editingListItem?.type === type && editingListItem?.id === id && editingListItem?.field === field; }
+
+function editableListValue(type, item, field, displayValue, className = '') {
+  const isDate = field === 'due' || field === 'nextDate';
+  if (isEditingListItem(type, item.id, field)) {
+    return `<form class="inline-edit-form ${isDate ? 'inline-date-form' : ''}" data-form="inline-list-edit" data-list-type="${type}" data-id="${item.id}" data-field="${field}"><input name="value" ${isDate ? 'type="date"' : 'type="text"'} value="${escapeHTML(item[field] || '')}" ${isDate ? '' : 'required'} autofocus><button class="mini-button" type="submit">保存</button><button class="mini-button ghost" type="button" data-action="cancel-list-edit">取消</button></form>`;
+  }
+  return `<button class="editable-list-value ${className}" type="button" data-action="edit-list-item" data-list-type="${type}" data-id="${item.id}" data-field="${field}" title="点击修改${isDate ? '时间' : '内容'}">${escapeHTML(displayValue)}</button>`;
+}
 
 function viewTitle() {
   if (view === 'overview') return '总览';
@@ -380,15 +391,17 @@ function dashboard() {
 }
 
 function renderTaskRow(task) {
-  const overdue = task.status === '逾期';
-  return `<label class="task-row"><input class="task-check" type="checkbox" data-action="toggle-task" data-id="${task.id}" ${task.status === '已完成' ? 'checked' : ''}><span><span class="task-name ${task.status === '已完成' ? 'done' : ''}">${escapeHTML(task.title)}</span><span class="task-context"><strong>${escapeHTML(processName(task.processId))}</strong> · ${escapeHTML(projectName(task.projectId))}</span></span><span class="task-time ${overdue ? 'overdue' : task.due === todayKey() ? 'today' : ''}">${overdue ? '逾期' : task.due === todayKey() ? '今天' : dateLabel(task.due)}</span></label>`;
+  const overdue = isTaskOverdue(task);
+  const dueLabel = overdue ? '逾期' : task.due === todayKey() ? '今天' : dateLabel(task.due);
+  return `<div class="task-row"><input class="task-check" type="checkbox" data-action="toggle-task" data-id="${task.id}" ${task.status === '已完成' ? 'checked' : ''}><div><div class="task-name ${task.status === '已完成' ? 'done' : ''}">${editableListValue('task', task, 'title', task.title)}</div><div class="task-context"><strong>${escapeHTML(processName(task.processId))}</strong> · ${escapeHTML(projectName(task.projectId))}</div></div><div class="task-time ${overdue ? 'overdue' : task.due === todayKey() ? 'today' : ''}">${editableListValue('task', task, 'due', dueLabel)}</div></div>`;
 }
 
 function renderFollowRow(item) {
   const project = projectById(item.projectId);
   const initials = (item.target || '待').slice(0, 1);
   const overdue = item.nextDate < todayKey();
-  return `<div class="follow-row"><div class="follow-avatar ${overdue ? 'blue' : 'amber'}">${escapeHTML(initials)}</div><div><div class="follow-name">${escapeHTML(item.title)}</div><div class="follow-context">${escapeHTML(project?.name || '项目管理')} · ${escapeHTML(item.target || '未指定对象')}</div></div><div class="follow-date ${!overdue && item.nextDate !== todayKey() ? 'future' : ''}">${overdue ? '已逾期' : item.nextDate === todayKey() ? '今天' : dateLabel(item.nextDate)}</div></div>`;
+  const nextLabel = overdue ? '已逾期' : item.nextDate === todayKey() ? '今天' : dateLabel(item.nextDate);
+  return `<div class="follow-row"><div class="follow-avatar ${overdue ? 'blue' : 'amber'}">${escapeHTML(initials)}</div><div><div class="follow-name">${editableListValue('followup', item, 'title', item.title)}</div><div class="follow-context">${escapeHTML(project?.name || '项目管理')} · ${escapeHTML(item.target || '未指定对象')}</div></div><div class="follow-date ${!overdue && item.nextDate !== todayKey() ? 'future' : ''}">${editableListValue('followup', item, 'nextDate', nextLabel)}</div></div>`;
 }
 
 function renderProjectRow(project) {
@@ -399,7 +412,7 @@ function renderProjectRow(project) {
 
 function todayView() {
   const tasks = data.tasks.filter((task) => task.status !== '已完成').sort((a, b) => a.due.localeCompare(b.due));
-  return `${hero('Today, <em>in focus.</em>', '先处理今天必须推进的事项，再清理等待他人回复的工作。', '<button class="primary-button" data-action="quick-task">＋ 新增 To-do</button>')}<div class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">我的今日 To-do</h2><span class="count-chip">${tasks.length} open</span></div><span class="section-meta">${dateLabel(todayKey())}</span></div><div class="compact-list">${tasks.map((task) => `<div class="compact-row"><input class="task-check" type="checkbox" data-action="toggle-task" data-id="${task.id}"><div><div class="row-title">${escapeHTML(task.title)}</div><div class="row-meta">${escapeHTML(projectName(task.projectId))} · ${escapeHTML(processName(task.processId))} · ${task.status === '逾期' ? '<span style="color:var(--clay)">逾期</span>' : dateLabel(task.due)}</div></div><div class="row-actions"><button class="outline-button" data-action="open-project" data-id="${task.projectId}" ${task.projectId ? '' : 'disabled'}>查看项目</button></div></div>`).join('') || '<div class="empty">今日事项已清空</div>'}</div><form class="add-inline" data-form="task"><input name="title" required placeholder="快速添加一条 To-do"><select name="projectId"><option value="">不关联项目</option>${data.projects.map((project) => `<option value="${project.id}">${escapeHTML(project.name)}</option>`).join('')}</select><input name="due" type="date" value="${todayKey()}"><button class="primary-button" type="submit">添加</button></form></div>`;
+  return `${hero('Today, <em>in focus.</em>', '先处理今天必须推进的事项，再清理等待他人回复的工作。', '<button class="primary-button" data-action="quick-task">＋ 新增 To-do</button>')}<div class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">我的今日 To-do</h2><span class="count-chip">${tasks.length} open</span></div><span class="section-meta">${dateLabel(todayKey())}</span></div><div class="compact-list">${tasks.map((task) => `<div class="compact-row"><input class="task-check" type="checkbox" data-action="toggle-task" data-id="${task.id}"><div><div class="row-title">${editableListValue('task', task, 'title', task.title)}</div><div class="row-meta">${escapeHTML(projectName(task.projectId))} · ${escapeHTML(processName(task.processId))} · ${editableListValue('task', task, 'due', isTaskOverdue(task) ? '逾期' : dateLabel(task.due), 'row-date-edit')}</div></div><div class="row-actions"><button class="outline-button" data-action="open-project" data-id="${task.projectId}" ${task.projectId ? '' : 'disabled'}>查看项目</button></div></div>`).join('') || '<div class="empty">今日事项已清空</div>'}</div><form class="add-inline" data-form="task"><input name="title" required placeholder="快速添加一条 To-do"><select name="projectId"><option value="">不关联项目</option>${data.projects.map((project) => `<option value="${project.id}">${escapeHTML(project.name)}</option>`).join('')}</select><input name="due" type="date" value="${todayKey()}"><button class="primary-button" type="submit">添加</button></form></div>`;
 }
 
 function projectsView() {
@@ -408,7 +421,7 @@ function projectsView() {
 
 function followupsView() {
   const items = data.followups.filter((item) => item.status !== '已完成').sort((a, b) => a.nextDate.localeCompare(b.nextDate));
-  return `${hero('Keep the thread <em>moving.</em>', '记录正在等待谁回复、交付什么，以及下一次要在什么时候跟进。', '<button class="primary-button" data-action="quick-followup">＋ 新增 Follow-up</button>')}<div class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">To Follow-up List</h2><span class="count-chip clay">${items.length} open</span></div><span class="section-meta">跨项目汇总</span></div><div class="compact-list">${items.map((item) => `<div class="compact-row"><div class="follow-avatar amber">${escapeHTML((item.target || '待').slice(0,1))}</div><div><div class="row-title">${escapeHTML(item.title)}</div><div class="row-meta">${escapeHTML(projectName(item.projectId))} · ${escapeHTML(item.target)} · 下次跟进：${dateLabel(item.nextDate)}</div></div><div class="row-actions"><button class="outline-button" data-action="close-followup" data-id="${item.id}">标记完成</button>${item.projectId ? `<button class="outline-button" data-action="open-project" data-id="${item.projectId}">进入项目</button>` : ''}</div></div>`).join('') || '<div class="empty">暂无待跟进事项</div>'}</div><form class="add-inline" data-form="followup"><input name="title" required placeholder="例如：跟进供应商打样交期"><select name="projectId"><option value="">不关联项目</option>${data.projects.map((project) => `<option value="${project.id}">${escapeHTML(project.name)}</option>`).join('')}</select><input name="nextDate" type="date" value="${todayKey()}"><button class="primary-button" type="submit">添加</button></form></div>`;
+  return `${hero('Keep the thread <em>moving.</em>', '记录正在等待谁回复、交付什么，以及下一次要在什么时候跟进。', '<button class="primary-button" data-action="quick-followup">＋ 新增 Follow-up</button>')}<div class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">To Follow-up List</h2><span class="count-chip clay">${items.length} open</span></div><span class="section-meta">跨项目汇总</span></div><div class="compact-list">${items.map((item) => `<div class="compact-row"><div class="follow-avatar amber">${escapeHTML((item.target || '待').slice(0,1))}</div><div><div class="row-title">${editableListValue('followup', item, 'title', item.title)}</div><div class="row-meta">${escapeHTML(projectName(item.projectId))} · ${escapeHTML(item.target)} · 下次跟进：${editableListValue('followup', item, 'nextDate', dateLabel(item.nextDate), 'row-date-edit')}</div></div><div class="row-actions"><button class="outline-button" data-action="close-followup" data-id="${item.id}">标记完成</button>${item.projectId ? `<button class="outline-button" data-action="open-project" data-id="${item.projectId}">进入项目</button>` : ''}</div></div>`).join('') || '<div class="empty">暂无待跟进事项</div>'}</div><form class="add-inline" data-form="followup"><input name="title" required placeholder="例如：跟进供应商打样交期"><select name="projectId"><option value="">不关联项目</option>${data.projects.map((project) => `<option value="${project.id}">${escapeHTML(project.name)}</option>`).join('')}</select><input name="nextDate" type="date" value="${todayKey()}"><button class="primary-button" type="submit">添加</button></form></div>`;
 }
 
 function meetingsView() {
@@ -573,6 +586,20 @@ function handleSubmit(event) {
     data.followups.unshift({ id: uid('follow'), title: formData.get('title'), projectId: formData.get('projectId'), target: '待补充对象', nextDate: formData.get('nextDate') || todayKey(), status: '待回复' });
     saveState(); toast('Follow-up 已添加'); render();
   }
+  if (form.dataset.form === 'inline-list-edit') {
+    const collection = form.dataset.listType === 'task' ? data.tasks : data.followups;
+    const item = collection.find((entry) => entry.id === form.dataset.id);
+    const field = form.dataset.field;
+    const value = String(formData.get('value') || '').trim();
+    if (item && value) {
+      item[field] = value;
+      if (form.dataset.listType === 'task' && field === 'due' && item.status !== '已完成') item.status = isTaskOverdue(item) ? '逾期' : '未开始';
+      saveState();
+      toast(field === 'title' ? '事项内容已修改' : '事项时间已修改');
+    }
+    editingListItem = null;
+    render();
+  }
   if (form.dataset.form === 'meeting') {
     const meetingData = { title: formData.get('title'), date: formData.get('date') || todayKey(), category: formData.get('category'), projectId: formData.get('projectId'), attendees: formData.get('attendees'), summary: formData.get('summary'), decisions: formData.get('decisions'), actions: formData.get('actions') };
     const existing = form.dataset.meetingId ? data.meetings.find((meeting) => meeting.id === form.dataset.meetingId) : null;
@@ -647,6 +674,13 @@ function handleClick(event) {
   if (action === 'back-projects') { view = 'projects'; selectedProjectId = null; render(); return; }
   if (action === 'open-project-modal') { openProjectModal(target.dataset.editProject || null); return; }
   if (action === 'close-modal') { document.querySelector('#modal-root').innerHTML = ''; return; }
+  if (action === 'edit-list-item') {
+    editingListItem = { type: target.dataset.listType, id: target.dataset.id, field: target.dataset.field };
+    render();
+    document.querySelector('[data-form="inline-list-edit"] input')?.focus();
+    return;
+  }
+  if (action === 'cancel-list-edit') { editingListItem = null; render(); return; }
   if (action === 'toggle-task') {
     const task = data.tasks.find((item) => item.id === target.dataset.id);
     if (task) task.status = target.checked ? '已完成' : '未开始';

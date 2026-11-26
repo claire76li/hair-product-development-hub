@@ -93,6 +93,15 @@ button { cursor: pointer; }
 .task-time { color: var(--muted); font-family: 'IBM Plex Sans Condensed', sans-serif; font-size: 11px; white-space: nowrap; }
 .task-time.overdue { color: var(--clay); font-weight: 700; }
 .task-time.today { color: var(--amber); font-weight: 700; }
+.editable-list-value { max-width: 100%; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; text-align: inherit; cursor: text; }
+.editable-list-value:hover { color: var(--green); text-decoration: underline dotted; text-underline-offset: 3px; }
+.task-name.done .editable-list-value { color: inherit; text-decoration: inherit; }
+.inline-edit-form { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; vertical-align: middle; }
+.inline-edit-form input { width: min(240px, 100%); min-width: 92px; border: 1px solid #b8c9be; border-radius: 6px; outline: none; padding: 5px 7px; color: var(--ink); background: #fff; font: inherit; }
+.inline-edit-form input:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(44,90,75,.1); }
+.inline-date-form input { width: 124px; }
+.mini-button.ghost { color: var(--muted); background: transparent; }
+.row-date-edit { color: inherit; font-size: inherit; }
 .follow-row { display: grid; grid-template-columns: 28px minmax(0,1fr) auto; gap: 10px; align-items: start; padding: 13px 0; border-bottom: 1px solid #efede7; }
 .follow-avatar { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; color: var(--green); background: var(--green-soft); font-family: 'IBM Plex Sans Condensed', sans-serif; font-size: 12px; font-weight: 600; }
 .follow-avatar.blue { color: var(--blue); background: var(--blue-soft); }
