@@ -121,12 +121,23 @@ button { cursor: pointer; }
 .stage-dot.clay { background: var(--clay); }
 .stage-dot.amber { background: var(--amber); }
 .stage-dot.blue { background: var(--blue); }
+.current-process-list { display: grid; gap: 6px; min-width: 190px; }
+.current-process-item { display: grid; grid-template-columns: 7px auto minmax(0, 1fr); align-items: center; gap: 6px; color: var(--ink); font-size: 11px; }
+.current-process-item small { overflow: hidden; color: var(--muted); font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.no-active-process { display: grid; gap: 4px; color: var(--muted); font-size: 11px; }
+.no-active-process small { color: var(--green); font-size: 9px; }
 .progress { min-width: 110px; }
 .progress-track { height: 6px; border-radius: 9px; overflow: hidden; background: #e9e8e1; }
 .progress-fill { height: 100%; border-radius: inherit; background: var(--green); }
 .progress-fill.clay { background: var(--clay); }
 .progress-fill.amber { background: var(--amber); }
 .progress-label { margin-top: 5px; color: var(--muted); font-size: 10px; }
+.progress-label strong { color: var(--green); }
+.progress-editor { display: flex; align-items: center; gap: 7px; margin-top: 8px; }
+.progress-editor input[type="range"] { width: 112px; accent-color: var(--green); cursor: ew-resize; }
+.progress-editor span { color: var(--muted); font-size: 9px; white-space: nowrap; }
+.project-launch-date { color: var(--green); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.project-launch-editor { min-width: 205px; }
 .risk { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; }
 .risk::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #9cb5a5; }
 .risk.warn { color: var(--clay); }

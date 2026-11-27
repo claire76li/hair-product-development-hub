@@ -335,6 +335,7 @@ let meetingSearchTerm = '';
 let calendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let calendarDraftDate = todayKey();
 let editingListItem = null;
+let editingProjectLaunchDateId = null;
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
@@ -352,6 +353,16 @@ function projectName(id) { return projectById(id)?.name || '未关联项目'; }
 function processName(id) { return PROCESS_TEMPLATES.find((process) => process.id === id)?.name || '项目管理'; }
 function isTaskOverdue(task) { return task.status !== '已完成' && task.due < todayKey(); }
 function isEditingListItem(type, id, field) { return editingListItem?.type === type && editingListItem?.id === id && editingListItem?.field === field; }
+function processTone(process) { return process.id === 'filing' ? 'clay' : process.id === 'packaging' ? 'amber' : process.id === 'efficacy' ? 'blue' : ''; }
+function projectProcessSummary(project) {
+  const processes = project.processes || [];
+  return {
+    active: processes.filter((process) => process.badge === '进行中'),
+    completed: processes.filter((process) => process.badge === '已完成'),
+    pending: processes.filter((process) => process.badge === 'pending')
+  };
+}
+function normalizedProgress(value) { return Math.max(0, Math.min(100, Number.parseInt(value, 10) || 0)); }
 
 function editableListValue(type, item, field, displayValue, className = '') {
   const isDate = field === 'due' || field === 'nextDate';
@@ -359,6 +370,13 @@ function editableListValue(type, item, field, displayValue, className = '') {
     return `<form class="inline-edit-form ${isDate ? 'inline-date-form' : ''}" data-form="inline-list-edit" data-list-type="${type}" data-id="${item.id}" data-field="${field}"><input name="value" ${isDate ? 'type="date"' : 'type="text"'} value="${escapeHTML(item[field] || '')}" ${isDate ? '' : 'required'} autofocus><button class="mini-button" type="submit">保存</button><button class="mini-button ghost" type="button" data-action="cancel-list-edit">取消</button></form>`;
   }
   return `<button class="editable-list-value ${className}" type="button" data-action="edit-list-item" data-list-type="${type}" data-id="${item.id}" data-field="${field}" title="点击修改${isDate ? '时间' : '内容'}">${escapeHTML(displayValue)}</button>`;
+}
+
+function editableLaunchDate(project) {
+  if (editingProjectLaunchDateId === project.id) {
+    return `<form class="inline-edit-form inline-date-form project-launch-editor" data-form="project-launch-date" data-project-id="${project.id}"><input name="launchDate" type="date" value="${escapeHTML(project.launchDate || '')}" autofocus><button class="mini-button" type="submit">保存</button><button class="mini-button ghost" type="button" data-action="cancel-project-launch-date">取消</button></form>`;
+  }
+  return `<button class="editable-list-value project-launch-date" type="button" data-action="edit-project-launch-date" data-project-id="${project.id}" title="点击修改目标上市日期">${escapeHTML(project.launchDate ? dateLabel(project.launchDate) : '待设定')}</button>`;
 }
 
 function viewTitle() {
@@ -405,9 +423,12 @@ function renderFollowRow(item) {
 }
 
 function renderProjectRow(project) {
-  const current = project.processes.find((item) => item.badge === '进行中' || item.badge === '有风险' || item.badge === '待确认') || project.processes[0];
-  const tone = current.id === 'filing' ? 'clay' : current.id === 'packaging' ? 'amber' : current.id === 'efficacy' ? 'blue' : '';
-  return `<tr><td><div class="project-name">${escapeHTML(project.name)}</div><div class="project-code">${escapeHTML(project.id)} · ${escapeHTML(project.sku)}</div></td><td><div class="stage"><i class="stage-dot ${tone}"></i>${escapeHTML(current.name)}</div></td><td><div class="progress"><div class="progress-track"><div class="progress-fill ${tone}" style="width:${project.progress}%"></div></div><div class="progress-label">${project.progress}% · ${escapeHTML(current.currentStatus.slice(0, 12))}${current.currentStatus.length > 12 ? '…' : ''}</div></div></td><td>${dateLabel(project.launchDate)}</td><td><span class="risk ${project.riskTone}">${escapeHTML(project.risk)}</span></td><td><button class="outline-button" data-action="open-project" data-id="${project.id}">进入项目</button></td></tr>`;
+  const summary = projectProcessSummary(project);
+  const progress = normalizedProgress(project.progress);
+  const currentProcesses = summary.active.length
+    ? `<div class="current-process-list">${summary.active.map((process) => `<div class="current-process-item"><i class="stage-dot ${processTone(process)}"></i><span>${escapeHTML(process.name)}</span><small>${escapeHTML(process.currentStatus || '进行中')}</small></div>`).join('')}</div>`
+    : `<div class="no-active-process"><span>暂无进行中流程</span><small>已完成 ${summary.completed.length} / ${project.processes.length} 个流程${summary.pending.length ? ` · pending ${summary.pending.length}` : ''}</small></div>`;
+  return `<tr><td><div class="project-name">${escapeHTML(project.name)}</div><div class="project-code">${escapeHTML(project.id)} · ${escapeHTML(project.sku)}</div></td><td>${currentProcesses}</td><td><div class="progress"><div class="progress-track"><div class="progress-fill" data-progress-fill style="width:${progress}%"></div></div><div class="progress-label">手动进度 <strong data-progress-output>${progress}%</strong> · 已完成 ${summary.completed.length} / ${project.processes.length} 个流程</div><div class="progress-editor"><input type="range" min="0" max="100" step="1" value="${progress}" data-action="adjust-project-progress" data-project-id="${project.id}" aria-label="${escapeHTML(project.name)}项目进度"><span>拖动调整</span></div></div></td><td>${editableLaunchDate(project)}</td><td><span class="risk ${project.riskTone}">${escapeHTML(project.risk)}</span></td><td><button class="outline-button" data-action="open-project" data-id="${project.id}">进入项目</button></td></tr>`;
 }
 
 function todayView() {
@@ -600,6 +621,16 @@ function handleSubmit(event) {
     editingListItem = null;
     render();
   }
+  if (form.dataset.form === 'project-launch-date') {
+    const project = projectById(form.dataset.projectId);
+    if (project) {
+      project.launchDate = formData.get('launchDate') || '';
+      saveState();
+      toast('目标上市日期已更新');
+    }
+    editingProjectLaunchDateId = null;
+    render();
+  }
   if (form.dataset.form === 'meeting') {
     const meetingData = { title: formData.get('title'), date: formData.get('date') || todayKey(), category: formData.get('category'), projectId: formData.get('projectId'), attendees: formData.get('attendees'), summary: formData.get('summary'), decisions: formData.get('decisions'), actions: formData.get('actions') };
     const existing = form.dataset.meetingId ? data.meetings.find((meeting) => meeting.id === form.dataset.meetingId) : null;
@@ -674,6 +705,14 @@ function handleClick(event) {
   if (action === 'back-projects') { view = 'projects'; selectedProjectId = null; render(); return; }
   if (action === 'open-project-modal') { openProjectModal(target.dataset.editProject || null); return; }
   if (action === 'close-modal') { document.querySelector('#modal-root').innerHTML = ''; return; }
+  if (action === 'edit-project-launch-date') {
+    editingProjectLaunchDateId = target.dataset.projectId;
+    render();
+    document.querySelector('[data-form="project-launch-date"] input')?.focus();
+    return;
+  }
+  if (action === 'cancel-project-launch-date') { editingProjectLaunchDateId = null; render(); return; }
+  if (action === 'adjust-project-progress') return;
   if (action === 'edit-list-item') {
     editingListItem = { type: target.dataset.listType, id: target.dataset.id, field: target.dataset.field };
     render();
@@ -807,7 +846,20 @@ function handleClick(event) {
 
 document.addEventListener('click', handleClick);
 document.addEventListener('submit', handleSubmit);
+document.addEventListener('input', (event) => {
+  if (!event.target.matches('[data-action="adjust-project-progress"]')) return;
+  const project = projectById(event.target.dataset.projectId);
+  if (!project) return;
+  const progress = normalizedProgress(event.target.value);
+  project.progress = progress;
+  saveState();
+  const row = event.target.closest('tr');
+  row?.querySelector('[data-progress-fill]')?.style.setProperty('width', `${progress}%`);
+  const output = row?.querySelector('[data-progress-output]');
+  if (output) output.textContent = `${progress}%`;
+});
 document.addEventListener('change', (event) => {
+  if (event.target.matches('[data-action="adjust-project-progress"]')) { toast('项目进度已保存'); }
   if (event.target.matches('[data-action="toggle-task"]')) handleClick({ target: event.target });
   if (event.target.matches('[data-meeting-filter]')) { meetingCategoryFilter = event.target.value; render(); }
   if (event.target.matches('[data-meeting-search]')) { meetingSearchTerm = event.target.value; render(); }
