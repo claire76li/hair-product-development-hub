@@ -6,7 +6,8 @@ const PROCESS_TEMPLATES = [
   { id: 'design', number: '03', name: '设计', stages: ['城市名确认', '设计 brief', '设计确认', '色样'] },
   { id: 'filing', number: '04', name: '备案流程', stages: ['送检', '功效摘要', '安全评估报告', '备案实物样'] },
   { id: 'production', number: '05', name: '生产流程', stages: ['selling deck', '首单', '签样', '入库', '成本确认'] },
-  { id: 'efficacy', number: '06', name: '功效测试', stages: ['功效需求', '功效测试方案&报价', '禀报', '准备样品&合同', '功效报告'] }
+  { id: 'efficacy', number: '06', name: '功效测试', stages: ['功效需求', '功效测试方案&报价', '禀报', '准备样品&合同', '功效报告'] },
+  { id: 'material', number: '07', name: '物料', stages: ['白底图', '物料', '商详'] }
 ];
 
 const MEETING_CATEGORIES = ['生产会议', '产品线规划', '其他'];
@@ -178,6 +179,29 @@ function normalizeEfficacyDetails(details = []) {
   });
 }
 
+function makeMaterialDetails(values = {}) {
+  return [
+    { id: 'material-white-background', number: '01', title: '白底图', fields: { status: values.whiteBackground?.status || '待录入', version: values.whiteBackground?.version || '', date: values.whiteBackground?.date || '', owner: values.whiteBackground?.owner || '', result: values.whiteBackground?.result || '', note: values.whiteBackground?.note || '' }, followups: values.whiteBackground?.followups || [], confirmedItems: values.whiteBackground?.confirmedItems || [] },
+    { id: 'material-assets', number: '02', title: '物料', fields: { status: values.assets?.status || '待录入', materialList: values.assets?.materialList || '', supplier: values.assets?.supplier || '', dueDate: values.assets?.dueDate || '', result: values.assets?.result || '', note: values.assets?.note || '' }, followups: values.assets?.followups || [], confirmedItems: values.assets?.confirmedItems || [] },
+    { id: 'material-product-detail', number: '03', title: '商详', fields: { status: values.productDetail?.status || '待录入', version: values.productDetail?.version || '', date: values.productDetail?.date || '', owner: values.productDetail?.owner || '', result: values.productDetail?.result || '', note: values.productDetail?.note || '' }, followups: values.productDetail?.followups || [], confirmedItems: values.productDetail?.confirmedItems || [] }
+  ];
+}
+
+function normalizeMaterialDetails(details = []) {
+  const existing = Array.isArray(details) ? details : [];
+  return makeMaterialDetails().map((templateDetail) => {
+    const saved = existing.find((item) => item.id === templateDetail.id);
+    if (!saved) return templateDetail;
+    return {
+      ...templateDetail,
+      ...saved,
+      fields: { ...templateDetail.fields, ...(saved.fields || {}) },
+      followups: saved.followups || templateDetail.followups,
+      confirmedItems: saved.confirmedItems || templateDetail.confirmedItems
+    };
+  });
+}
+
 function makeProcess(template, values = {}) {
   return {
     id: template.id,
@@ -188,7 +212,7 @@ function makeProcess(template, values = {}) {
     badge: values.badge || '未开始',
     badgeTone: values.badgeTone || '',
     followups: values.followups || [],
-    details: template.id === 'formula' ? normalizeFormulaDetails(values.details || []) : template.id === 'packaging' ? normalizePackagingDetails(values.details || []) : template.id === 'design' ? normalizeDesignDetails(values.details || []) : template.id === 'filing' ? normalizeFilingDetails(values.details || []) : template.id === 'production' ? normalizeProductionDetails(values.details || []) : template.id === 'efficacy' ? normalizeEfficacyDetails(values.details || []) : (values.details || [])
+    details: template.id === 'formula' ? normalizeFormulaDetails(values.details || []) : template.id === 'packaging' ? normalizePackagingDetails(values.details || []) : template.id === 'design' ? normalizeDesignDetails(values.details || []) : template.id === 'filing' ? normalizeFilingDetails(values.details || []) : template.id === 'production' ? normalizeProductionDetails(values.details || []) : template.id === 'efficacy' ? normalizeEfficacyDetails(values.details || []) : template.id === 'material' ? normalizeMaterialDetails(values.details || []) : (values.details || [])
   };
 }
 
@@ -405,7 +429,7 @@ function hero(title, subtitle, action = '') {
 function dashboard() {
   const todayTasks = data.tasks.filter((task) => task.due <= todayKey() && task.status !== '已完成');
   const openFollowups = data.followups.filter((item) => item.status !== '已完成');
-  return `<div class="page-hero"><div><div class="eyebrow">Monday / Week 48</div><h1 class="page-title">Good morning, <em>Claire.</em></h1><p class="page-subtitle">今天有 ${todayTasks.length} 件待处理事项，${data.projects.length} 个项目正在推进。</p></div><div class="date-box"><div class="date-label">Today</div><div class="date-value">${dateLabel(todayKey())}</div></div></div><div class="stat-grid"><div class="stat-card"><div class="stat-top"><span>进行中项目</span><i class="stat-mark"></i></div><div class="stat-value">${String(data.projects.length).padStart(2, '0')}</div><div class="stat-note">全部项目台账</div></div><div class="stat-card"><div class="stat-top"><span>今日 To-do</span><i class="stat-mark clay"></i></div><div class="stat-value">${String(todayTasks.length).padStart(2, '0')}</div><div class="stat-note">其中逾期 <strong>${data.tasks.filter((task) => task.status === '逾期').length}</strong> 项</div></div><div class="stat-card"><div class="stat-top"><span>待跟进</span><i class="stat-mark amber"></i></div><div class="stat-value">${String(openFollowups.length).padStart(2, '0')}</div><div class="stat-note">跨项目跟进事项</div></div><div class="stat-card"><div class="stat-top"><span>六大流程</span><i class="stat-mark blue"></i></div><div class="stat-value">06</div><div class="stat-note">每部分可自由录入状态</div></div></div><div class="work-grid"><section class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">Today's focus</h2><span class="count-chip">${todayTasks.length} items</span></div><button class="link-button" data-view="today">查看全部 →</button></div><div class="task-list">${todayTasks.slice(0, 5).map(renderTaskRow).join('') || '<div class="empty">今天没有待办事项</div>'}</div></section><section class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">To follow up</h2><span class="count-chip clay">${openFollowups.length} open</span></div><button class="link-button" data-view="followups">进入清单 →</button></div><div class="follow-list">${openFollowups.slice(0, 4).map(renderFollowRow).join('') || '<div class="empty">暂无待跟进事项</div>'}</div></section></div><section><div class="section-head"><div><h2 class="section-title">Project pulse</h2><span class="section-meta">按最近活动排序</span></div><button class="link-button" data-view="projects">项目中心 →</button></div><div class="panel"><div class="table-wrap"><table class="project-table"><thead><tr><th>项目 / SKU</th><th>当前阶段</th><th>进度</th><th>目标上市</th><th>风险</th><th></th></tr></thead><tbody>${data.projects.map(renderProjectRow).join('')}</tbody></table></div></div></section>`;
+  return `<div class="page-hero"><div><div class="eyebrow">Monday / Week 48</div><h1 class="page-title">Good morning, <em>Claire.</em></h1><p class="page-subtitle">今天有 ${todayTasks.length} 件待处理事项，${data.projects.length} 个项目正在推进。</p></div><div class="date-box"><div class="date-label">Today</div><div class="date-value">${dateLabel(todayKey())}</div></div></div><div class="stat-grid"><div class="stat-card"><div class="stat-top"><span>进行中项目</span><i class="stat-mark"></i></div><div class="stat-value">${String(data.projects.length).padStart(2, '0')}</div><div class="stat-note">全部项目台账</div></div><div class="stat-card"><div class="stat-top"><span>今日 To-do</span><i class="stat-mark clay"></i></div><div class="stat-value">${String(todayTasks.length).padStart(2, '0')}</div><div class="stat-note">其中逾期 <strong>${data.tasks.filter((task) => task.status === '逾期').length}</strong> 项</div></div><div class="stat-card"><div class="stat-top"><span>待跟进</span><i class="stat-mark amber"></i></div><div class="stat-value">${String(openFollowups.length).padStart(2, '0')}</div><div class="stat-note">跨项目跟进事项</div></div><div class="stat-card"><div class="stat-top"><span>七大流程</span><i class="stat-mark blue"></i></div><div class="stat-value">07</div><div class="stat-note">每部分可自由录入状态</div></div></div><div class="work-grid"><section class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">Today's focus</h2><span class="count-chip">${todayTasks.length} items</span></div><button class="link-button" data-view="today">查看全部 →</button></div><div class="task-list">${todayTasks.slice(0, 5).map(renderTaskRow).join('') || '<div class="empty">今天没有待办事项</div>'}</div></section><section class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">To follow up</h2><span class="count-chip clay">${openFollowups.length} open</span></div><button class="link-button" data-view="followups">进入清单 →</button></div><div class="follow-list">${openFollowups.slice(0, 4).map(renderFollowRow).join('') || '<div class="empty">暂无待跟进事项</div>'}</div></section></div><section><div class="section-head"><div><h2 class="section-title">Project pulse</h2><span class="section-meta">按最近活动排序</span></div><button class="link-button" data-view="projects">项目中心 →</button></div><div class="panel"><div class="table-wrap"><table class="project-table"><thead><tr><th>项目 / SKU</th><th>当前阶段</th><th>进度</th><th>目标上市</th><th>风险</th><th></th></tr></thead><tbody>${data.projects.map(renderProjectRow).join('')}</tbody></table></div></div></section>`;
 }
 
 function renderTaskRow(task) {
@@ -437,7 +461,7 @@ function todayView() {
 }
 
 function projectsView() {
-  return `${hero('Projects, <em>in motion.</em>', '每个项目都包含六大流程、自由状态、Follow-up 和项目资料。', '<button class="primary-button" data-action="open-project-modal">＋ 新建项目</button>')}<div class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">全部项目</h2><span class="count-chip">${data.projects.length} projects</span></div><div class="toolbar"><select class="filter-select"><option>全部状态</option><option>进行中</option><option>有风险</option></select><button class="outline-button" data-action="reset-demo">恢复演示数据</button></div></div><div class="table-wrap"><table class="project-table"><thead><tr><th>项目 / SKU</th><th>当前阶段</th><th>进度</th><th>目标上市</th><th>风险</th><th></th></tr></thead><tbody>${data.projects.map(renderProjectRow).join('')}</tbody></table></div></div>`;
+  return `${hero('Projects, <em>in motion.</em>', '每个项目都包含七大流程、自由状态、Follow-up 和项目资料。', '<button class="primary-button" data-action="open-project-modal">＋ 新建项目</button>')}<div class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">全部项目</h2><span class="count-chip">${data.projects.length} projects</span></div><div class="toolbar"><select class="filter-select"><option>全部状态</option><option>进行中</option><option>有风险</option></select><button class="outline-button" data-action="reset-demo">恢复演示数据</button></div></div><div class="table-wrap"><table class="project-table"><thead><tr><th>项目 / SKU</th><th>当前阶段</th><th>进度</th><th>目标上市</th><th>风险</th><th></th></tr></thead><tbody>${data.projects.map(renderProjectRow).join('')}</tbody></table></div></div>`;
 }
 
 function followupsView() {
@@ -485,7 +509,7 @@ function calendarView() {
 }
 
 function filesView() {
-  return `${hero('Everything, <em>in place.</em>', '配方、包材、设计、备案、功效测试和生产资料集中归档。')}<div class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">文件中心</h2><span class="count-chip">${data.files.length} files</span></div><button class="outline-button" data-action="coming-soon">上传文件</button></div><div class="file-list">${data.files.map((file) => `<div class="file-row"><div class="file-icon">□</div><div><div class="file-name">${escapeHTML(file.name)}</div><div class="file-meta">${escapeHTML(file.type)} · ${escapeHTML(projectName(file.projectId))} · ${escapeHTML(file.date)}</div></div><div style="margin-left:auto"><button class="outline-button" data-action="coming-soon">预览</button></div></div>`).join('')}</div></div>`;
+  return `${hero('Everything, <em>in place.</em>', '配方、包材、设计、备案、生产、功效测试和物料资料集中归档。')}<div class="panel"><div class="panel-head"><div class="panel-head-left"><h2 class="panel-title">文件中心</h2><span class="count-chip">${data.files.length} files</span></div><button class="outline-button" data-action="coming-soon">上传文件</button></div><div class="file-list">${data.files.map((file) => `<div class="file-row"><div class="file-icon">□</div><div><div class="file-name">${escapeHTML(file.name)}</div><div class="file-meta">${escapeHTML(file.type)} · ${escapeHTML(projectName(file.projectId))} · ${escapeHTML(file.date)}</div></div><div style="margin-left:auto"><button class="outline-button" data-action="coming-soon">预览</button></div></div>`).join('')}</div></div>`;
 }
 
 const FORMULA_FIELD_LABELS = { status: '当前状态', version: '配方版本', date: '确认日期', owner: '确认人 / 负责人', plannedDate: '计划日期', actualDate: '实际日期', batch: '批次 / 实验室', result: '结果', review: '评审人 / 评审结论', note: '补充说明' };
@@ -494,6 +518,7 @@ const DESIGN_FIELD_LABELS = { status: '当前状态', cityName: '城市名', ver
 const FILING_FIELD_LABELS = { status: '当前状态', plannedDate: '计划日期', actualDate: '实际日期', date: '日期', version: '版本', result: '结果', note: '补充说明' };
 const PRODUCTION_FIELD_LABELS = { status: '当前状态', version: '版本', date: '日期', orderNo: '订单号', quantity: '数量', result: '结果', amount: '成本金额', note: '补充说明' };
 const EFFICACY_FIELD_LABELS = { status: '当前状态', claim: '功效主张', indicators: '评价指标', institution: '测试机构', plan: '测试方案', amount: '报价金额', date: '日期', result: '结果', sample: '样品信息', contract: '合同状态', version: '报告版本', note: '补充说明' };
+const MATERIAL_FIELD_LABELS = { status: '当前状态', version: '版本', date: '日期', owner: '负责人', result: '结果', materialList: '物料清单', supplier: '供应商 / 对接方', dueDate: '交付日期', note: '补充说明' };
 
 function renderInteractiveStagePanel(project, process) {
   const isFormula = process.id === 'formula';
@@ -507,8 +532,10 @@ function renderInteractiveStagePanel(project, process) {
         ? { title: '备案流程', labels: FILING_FIELD_LABELS }
           : process.id === 'production'
             ? { title: '生产流程', labels: PRODUCTION_FIELD_LABELS }
-            : { title: '功效测试', labels: EFFICACY_FIELD_LABELS };
-  const details = isFormula ? normalizeFormulaDetails(process.details) : process.id === 'packaging' ? normalizePackagingDetails(process.details) : process.id === 'design' ? normalizeDesignDetails(process.details) : process.id === 'filing' ? normalizeFilingDetails(process.details) : process.id === 'production' ? normalizeProductionDetails(process.details) : normalizeEfficacyDetails(process.details);
+            : process.id === 'efficacy'
+              ? { title: '功效测试', labels: EFFICACY_FIELD_LABELS }
+              : { title: '物料', labels: MATERIAL_FIELD_LABELS };
+  const details = isFormula ? normalizeFormulaDetails(process.details) : process.id === 'packaging' ? normalizePackagingDetails(process.details) : process.id === 'design' ? normalizeDesignDetails(process.details) : process.id === 'filing' ? normalizeFilingDetails(process.details) : process.id === 'production' ? normalizeProductionDetails(process.details) : process.id === 'efficacy' ? normalizeEfficacyDetails(process.details) : normalizeMaterialDetails(process.details);
   const storageKey = `${project.id}:${process.id}`;
   const savedStageId = activeStageByProcess[storageKey];
   const detail = details.find((item) => item.id === savedStageId) || details[0];
@@ -525,9 +552,9 @@ function renderInteractiveStagePanel(project, process) {
 }
 
 function renderFlowCard(project, process, index) {
-  const isInteractive = process.id === 'formula' || process.id === 'packaging' || process.id === 'design' || process.id === 'filing' || process.id === 'production' || process.id === 'efficacy';
+  const isInteractive = process.id === 'formula' || process.id === 'packaging' || process.id === 'design' || process.id === 'filing' || process.id === 'production' || process.id === 'efficacy' || process.id === 'material';
   const followups = isInteractive ? [] : (process.followups || []);
-  const stageDetailIds = process.id === 'formula' ? ['formula-confirm', 'pilot', 'tdd'] : process.id === 'packaging' ? ['packaging-sample', 'packaging-test', 'packaging-proof', 'packaging-stability'] : process.id === 'design' ? ['design-city', 'design-brief', 'design-confirm', 'design-color'] : process.id === 'filing' ? ['filing-inspection', 'filing-efficacy-summary', 'filing-safety-report', 'filing-physical-sample'] : process.id === 'production' ? ['production-selling-deck', 'production-first-order', 'production-sample-signoff', 'production-storage', 'production-cost-confirm'] : ['efficacy-request', 'efficacy-plan-quote', 'efficacy-reporting', 'efficacy-sample-contract', 'efficacy-report'];
+  const stageDetailIds = process.id === 'formula' ? ['formula-confirm', 'pilot', 'tdd'] : process.id === 'packaging' ? ['packaging-sample', 'packaging-test', 'packaging-proof', 'packaging-stability'] : process.id === 'design' ? ['design-city', 'design-brief', 'design-confirm', 'design-color'] : process.id === 'filing' ? ['filing-inspection', 'filing-efficacy-summary', 'filing-safety-report', 'filing-physical-sample'] : process.id === 'production' ? ['production-selling-deck', 'production-first-order', 'production-sample-signoff', 'production-storage', 'production-cost-confirm'] : process.id === 'efficacy' ? ['efficacy-request', 'efficacy-plan-quote', 'efficacy-reporting', 'efficacy-sample-contract', 'efficacy-report'] : ['material-white-background', 'material-assets', 'material-product-detail'];
   const selectedStageId = activeStageByProcess[`${project.id}:${process.id}`] || stageDetailIds[0];
   const stageMarkup = process.stages.map((stage, stageIndex) => {
     if (!isInteractive) return `<span class="stage-chip ${stage.state}">${escapeHTML(stage.label)}</span>`;
@@ -570,6 +597,10 @@ function render() {
     const processHeading = document.querySelector('.section-head');
     if (formulaBox && processHeading) processHeading.parentNode.insertBefore(formulaBox, processHeading);
     document.querySelector('.efficacy-box')?.remove();
+    const detailEyebrow = document.querySelector('.detail-header .eyebrow');
+    const processTitle = document.querySelector('.section-head .section-title');
+    if (detailEyebrow) detailEyebrow.textContent = 'Project detail / 七大流程';
+    if (processTitle) processTitle.textContent = '七大流程与当前状态';
   }
 }
 
@@ -595,7 +626,7 @@ function handleSubmit(event) {
       toast('项目基本信息已更新');
     } else {
       data.projects.unshift(makeProject({ name: formData.get('name'), type: formData.get('type'), sku: formData.get('sku'), owner: formData.get('owner'), launchDate: formData.get('launchDate'), description: formData.get('description') }));
-      toast('新项目已创建，六大流程已生成');
+      toast('新项目已创建，七大流程已生成');
     }
     saveState(); document.querySelector('#modal-root').innerHTML = ''; render();
   }
