@@ -484,9 +484,8 @@ function meetingsView() {
 
 function calendarItems() {
   const manual = data.calendarEvents.map((item) => ({ ...item, source: 'calendar' }));
-  const tasks = data.tasks.map((task) => ({ id: `task-${task.id}`, source: 'task', title: task.title, type: 'To-do', date: task.due, projectId: task.projectId, processId: task.processId, priority: task.status === '逾期' ? '高' : '中', status: task.status === '已完成' ? '已完成' : '未完成' }));
   const followups = data.followups.map((item) => ({ id: `followup-${item.id}`, source: 'followup', title: item.title, type: 'Follow-up', date: item.nextDate, projectId: item.projectId, processId: '', priority: '中', status: item.status === '已完成' ? '已完成' : '未完成' }));
-  return [...manual, ...tasks, ...followups];
+  return [...manual, ...followups];
 }
 
 function calendarView() {
